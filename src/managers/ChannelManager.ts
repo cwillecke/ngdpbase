@@ -80,7 +80,10 @@ export interface ChannelSection {
 }
 
 /** A verified address row as AuthManager returns it. */
-interface AddressRow { id: string; username: string; kind: string; subject: string; createdAt?: string }
+interface AddressRow { id: string; username: string; kind: string; subject: string; label?: string; createdAt?: string }
+
+/** The label /profile/second-factor/email gives the row it writes (AuthManager.confirmEmailFactorEnrolment). */
+const EMAIL_FACTOR_LABEL = 'Email: approve sign-ins';
 
 interface AddressStore {
   /** Write a verified address row; null when the address cannot be added (another account holds it). */
@@ -350,7 +353,9 @@ class ChannelManager extends BaseManager {
     // person accepts the new wording or turns it off, so a new version never silently
     // takes away a way in.
     if (await consent?.standsAbout?.(username, CHANNEL_SIGNIN_LINK_CONSENT_SCOPE, row.id)) return 'on-carried-over';
-    if (found.kind !== 'email' || !this.beforeCutover(found.createdAt)) return 'off';
+    // An email second factor enrolled before #2702 recorded its consent carries over too, so an
+    // upgrade never drops an account's second step.
+    if (found.kind !== 'email' || !(this.beforeCutover(found.createdAt) || found.label === EMAIL_FACTOR_LABEL)) return 'off';
     // Carried over only while the person has never answered for it: once confirmed or turned off, the record decides.
     const answered = await consent?.hasRecordAbout?.(username, CHANNEL_SIGNIN_LINK_CONSENT_SCOPE, row.id);
     return answered ? 'off' : 'on-carried-over';
