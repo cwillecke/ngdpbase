@@ -171,6 +171,22 @@ describe('ChannelManager migration (#2663)', () => {
       expect(await cm.stateOf('ann', { id: 'row-new' }, 'notice')).toBe('off');
     });
 
+    // #2702: /profile/second-factor/email wrote no consent record before #2720, so such a row
+    // never answered must not drop the account's second step on upgrade.
+    test('an email second factor enrolled after the cutover with no record is on, carried over, for sign-in links only', async () => {
+      const cm = await build();
+      rows.push({ id: 'row-2fa', username: 'ann', kind: 'email', subject: 'two@example.org', secret: '', label: 'Email: approve sign-ins', createdAt: new Date(Date.now() + 1000).toISOString() });
+      expect(await cm.stateOf('ann', { id: 'row-2fa' }, 'signin-link')).toBe('on-carried-over');
+      expect(await cm.stateOf('ann', { id: 'row-2fa' }, 'notice')).toBe('off');
+    });
+
+    test('that second factor, once turned off, reads off', async () => {
+      const cm = await build();
+      rows.push({ id: 'row-2fa', username: 'ann', kind: 'email', subject: 'two@example.org', secret: '', label: 'Email: approve sign-ins', createdAt: new Date(Date.now() + 1000).toISOString() });
+      await cm.setConsent(person('ann'), 'row-2fa', 'signin-link', false, []);
+      expect(await cm.stateOf('ann', { id: 'row-2fa' }, 'signin-link')).toBe('off');
+    });
+
     test('the section shows it with its enrolment date and a Confirm', async () => {
       const cm = await build();
       const section = await cm.sectionFor(person('ann'));
